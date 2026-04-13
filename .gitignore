@@ -1,0 +1,5 @@
+# Excluir pycache 
+__pycache__/
+
+# Excluir archivos de base de datos
+data/
