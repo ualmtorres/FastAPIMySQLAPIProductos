@@ -14,6 +14,7 @@ async def root():
         "_links": {
             "self": {"href": "/"},
             "products": {"href": "/products"},
+            "categories": {"href": "/categories"},
         }
     }
 
