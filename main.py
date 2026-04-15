@@ -2,6 +2,8 @@ from fastapi import FastAPI
 from routes import base
 import models
 from database import engine, Base
+from routes import products
+
 
 Base.metadata.create_all(bind=engine)
 
@@ -11,3 +13,4 @@ app = FastAPI(
     version="1.0.0"
 )
 app.include_router(base.router)
+app.include_router(products.router, prefix="/products", tags=["Products"])

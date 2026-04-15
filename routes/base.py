@@ -13,8 +13,7 @@ async def root():
         "health": "/health",
         "_links": {
             "self": {"href": "/"},
-#            "products": {"href": "/products"},
-            "docs": {"href": "/docs"}
+            "products": {"href": "/products"},
         }
     }
 
