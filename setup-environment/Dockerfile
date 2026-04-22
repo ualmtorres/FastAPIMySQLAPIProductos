@@ -1,6 +1,8 @@
-FROM python:3.9-slim
+FROM python:3.11-slim
 
 WORKDIR /app
+
+ENV PYTHONPATH=/app
 
 COPY ./requirements.txt /tmp/requirements.txt
 

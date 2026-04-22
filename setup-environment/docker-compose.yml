@@ -1,4 +1,3 @@
-version: "3"
 services:
   mysql:
     container_name: mysql
@@ -36,6 +35,18 @@ services:
       context: .
       dockerfile: Dockerfile
     volumes:
-      - "../:/app"
+      - "../api:/app"
     ports:
       - "8000:8000"
+  app:
+    depends_on:
+      - python
+    build:
+      context: .
+      dockerfile: Dockerfile.app
+    volumes:
+      - "../app:/app"
+    ports:
+      - "80:8501"
+    environment:
+      API_URL: "http://python:8000"

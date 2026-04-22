@@ -3,3 +3,6 @@ __pycache__/
 
 # Excluir archivos de base de datos
 data/
+
+# Excluir archivos de entorno
+.env

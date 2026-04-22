@@ -1,98 +1,221 @@
-# Products and Reviews API (FastAPI + MySQL)
+# Products & Reviews API — FastAPI + MySQL + Streamlit
 
-Proyecto de ejemplo: API para gestionar productos (y reviews) con FastAPI y MySQL.
+API REST completa para gestionar **usuarios, categorías, productos y reseñas**, construida con FastAPI y MySQL. Incluye una aplicación web de administración con Streamlit.
 
-Descripción
-- API mínima y modular; la app principal está en `main.py` y las rutas se registran mediante `APIRouter` (sin prefijo que termine en `/`).
-- Endpoints relevantes incluidos por defecto:
-	- `/` : punto de entrada que devuelve metadatos y enlaces a la documentación.
-	- `/health` : health-check ligero (status ok).
-	- `/docs` y `/openapi.json` : documentación automática de FastAPI.
+---
 
-Requisitos
-- Docker y Docker Compose (para la opción recomendada).
-- O bien Python 3.9+ y `virtualenv` si ejecutas localmente.
+## Arquitectura
 
-Estructura relevante
-- `main.py` — aplicación FastAPI mínima.
-- `setup-environment/docker-compose.yml` — orquesta servicios `mysql` y `python`.
-- `setup-environment/Dockerfile` — imagen para el servicio Python (uvicorn).
-- `setup-environment/requirements.txt` — dependencias Python.
-- `data/mysql-data/` — volumen local para datos MySQL.
+```mermaid
+flowchart LR
 
-Variables de entorno (necesarias)
-Crea un archivo `.env` en `setup-environment/` o expórtalas antes de arrancar (ejemplo):
+streamlit["🖥️ Streamlit<br/>app (:80)"]
+fastapi["🐍 FastAPI (8000)<br/>Uvicorn"]
+mysql["🗄️ MySQL 8"]
+
+streamlit -->|HTTP| fastapi
+fastapi -->|SQL| mysql
+```
+
+Tres servicios Docker:
+| Servicio | Puerto | Descripción |
+|----------|--------|-------------|
+| `mysql`  | 3306   | Base de datos MySQL 8.0 con persistencia local |
+| `python` | 8000   | API FastAPI + Uvicorn |
+| `app`    | 80     | Interfaz web Streamlit |
+
+---
+
+## Estructura del proyecto
+
+```
+api/
+├── main.py              # Punto de entrada FastAPI
+├── database.py          # Pool de conexiones MySQL
+├── init_db.py           # Creación de tablas al arrancar
+├── models.py            # Modelos Pydantic (request/response)
+├── create_data.sh       # Script para poblar la BD con datos de ejemplo
+└── routes/
+    ├── base.py          # GET / y GET /health
+    ├── users.py         # CRUD /users
+    ├── categories.py    # CRUD /categories
+    ├── products.py      # CRUD /products
+    └── reviews.py       # CRUD /reviews
+app/
+└── main.py              # Aplicación Streamlit
+setup-environment/
+├── docker-compose.yml
+├── Dockerfile           # Imagen para la API
+├── Dockerfile.app       # Imagen para Streamlit
+├── requirements.txt     # Dependencias de la API
+└── requirements.app.txt # Dependencias de Streamlit
+data/
+└── mysql-data/          # Volumen local MySQL (persistencia)
+```
+
+---
+
+## Endpoints de la API
+
+### Base
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| GET | `/` | Bienvenida con enlaces HATEOAS |
+| GET | `/health` | Health check |
+| GET | `/docs` | Documentación Swagger UI |
+
+### Usuarios — `/users`
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| GET | `/users/` | Listar todos los usuarios |
+| GET | `/users/{id}` | Obtener usuario por ID |
+| POST | `/users/` | Crear usuario |
+| PUT | `/users/{id}` | Actualizar usuario |
+| DELETE | `/users/{id}` | Eliminar usuario |
+
+### Categorías — `/categories`
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| GET | `/categories/` | Listar categorías (árbol jerárquico) |
+| GET | `/categories/{id}` | Obtener categoría con sus hijos |
+| POST | `/categories/` | Crear categoría |
+| PUT | `/categories/{id}` | Actualizar categoría |
+| DELETE | `/categories/{id}` | Eliminar categoría |
+
+### Productos — `/products`
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| GET | `/products/` | Listar productos con filtros y paginación |
+| GET | `/products/{id}` | Obtener producto por ID |
+| POST | `/products/` | Crear producto |
+| PUT | `/products/{id}` | Actualizar producto |
+| DELETE | `/products/{id}` | Eliminar producto |
+
+Parámetros de consulta disponibles en `GET /products/`:
+- `name` — búsqueda parcial por nombre (LIKE)
+- `categoryId` — filtrar por categoría
+- `page` — número de página (defecto: 1)
+- `pageSize` — resultados por página (defecto: 20, máx: 100)
+
+### Reseñas — `/reviews`
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| GET | `/reviews/` | Listar reseñas con filtros y paginación |
+| GET | `/reviews/{id}` | Obtener reseña por ID |
+| POST | `/reviews/` | Crear reseña |
+| PUT | `/reviews/{id}` | Actualizar reseña |
+| DELETE | `/reviews/{id}` | Eliminar reseña |
+
+Parámetros de consulta disponibles en `GET /reviews/`:
+- `productId` — filtrar por producto
+- `userId` — filtrar por usuario
+- `page` — número de página (defecto: 1)
+- `pageSize` — resultados por página (defecto: 20, máx: 100)
+
+---
+
+## Esquema de la base de datos
+
+```sql
+users       (id, username UNIQUE, email UNIQUE)
+categories  (id, name, description, parentId → categories.id)
+products    (id, name, description, price, categoryId → categories.id)
+reviews     (id, productId → products.id, userId → users.id, rating, comment)
+```
+
+Las tablas se crean automáticamente al arrancar la API si no existen.
+
+---
+
+## Puesta en marcha
+
+### Requisitos previos
+- Docker y Docker Compose
+
+### 1. Variables de entorno
+
+Crea el archivo `setup-environment/.env` (toma como base `api/.env.example`):
 
 ```env
 MYSQL_ROOT_PASSWORD=secret_root_password
-MYSQL_DATABASE=productos_db
-MYSQL_USER=productos_user
-MYSQL_PASSWORD=productos_pass
+MYSQL_DATABASE=mydatabase
+MYSQL_USER=myuser
+MYSQL_PASSWORD=mypassword
 ```
 
-## Uso — Opción A: Docker Compose (recomendada)
-1. Sitúate en la carpeta `setup-environment`:
+### 2. Arrancar los servicios
 
 ```bash
 cd setup-environment
-```
-
-2. Crea un `.env` con las variables mostradas arriba (o expórtalas). Luego arranca los servicios:
-
-```bash
 docker-compose up --build -d
 ```
 
-3. Verifica el estado y logs:
+### 3. Verificar estado
 
 ```bash
 docker-compose ps
-docker-compose logs -f python
+docker-compose logs -f python   # logs de la API
+docker-compose logs -f app      # logs de Streamlit
 ```
 
-4. La API estará disponible en http://localhost:8000 y la documentación automática en http://localhost:8000/docs
+### 4. Acceder a los servicios
 
-5. Acceder a MySQL (dentro del contenedor):
+| Servicio | URL |
+|----------|-----|
+| API | http://localhost:8000 |
+| Documentación Swagger | http://localhost:8000/docs |
+| Aplicación Streamlit | http://localhost |
+
+### 5. Cargar datos de ejemplo (opcional)
 
 ```bash
-docker exec -it mysql mysql -u root -p
-# ingresa el valor de MYSQL_ROOT_PASSWORD
+bash api/create_data.sh
 ```
 
-## Uso — Opción B: Ejecución local (virtualenv)
-1. Crea y activa un entorno virtual (ejemplo con Python 3.9+):
+---
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
+## Aplicación web (Streamlit)
 
-2. Instala dependencias:
+La interfaz en `app/main.py` permite gestionar todas las entidades desde el navegador:
 
-```bash
-pip install -r setup-environment/requirements.txt
-```
+- **Categorías** — CRUD completo, árbol jerárquico con indentación visual, selector de categoría padre
+- **Productos** — CRUD con búsqueda por nombre, filtro por categoría y paginación
+- **Usuarios** — CRUD completo
+- **Reseñas** — CRUD con filtros por producto y usuario, paginación y slider de puntuación
 
-3. Asegúrate de tener un servidor MySQL accesible y exporta las mismas variables de entorno usadas en Docker.
-
-4. Arranca la aplicación con Uvicorn desde la raíz del repo:
-
-```bash
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
-```
-
-## Notas sobre la base de datos
-- El servicio `mysql` en `docker-compose.yml` monta `../data/mysql-data:/var/lib/mysql` para persistencia local.
-- Si usas Docker, la primera vez MySQL inicializará la base de datos indicada en `MYSQL_DATABASE`.
-
-## Notas sobre rutas y router
-- El proyecto registra routers desde `routes/*` en `main.py` sin usar un `prefix` que termine en `/` (evita la aserción de FastAPI).
-- El `root` (`/`) está implementado por `routes/base.py` y devuelve enlaces a `docs`, `openapi` y `health`.
-
-Si quieres que implemente comprobaciones de readiness que verifiquen la conexión a la base de datos, lo añado y actualizo el `/health` para devolver 503 si la DB no responde.
+---
 
 ## Comandos útiles
-- Parar y eliminar contenedores: `docker-compose down`
-- Reiniciar un servicio: `docker-compose restart python`
-- Entrar al contenedor Python: `docker exec -it <python_container_name> /bin/sh`
+
+```bash
+# Parar servicios
+docker-compose down
+
+# Parar y borrar volúmenes (elimina los datos de MySQL)
+docker-compose down -v
+
+# Reiniciar solo la API
+docker-compose restart python
+
+# Entrar al contenedor de la API
+docker exec -it $(docker-compose ps -q python) /bin/sh
+
+# Acceder a MySQL
+docker exec -it mysql mysql -u root -p
+```
+
+---
+
+## Dependencias principales
+
+**API** (`requirements.txt`):
+- `fastapi` — framework web
+- `uvicorn` — servidor ASGI
+- `mysql-connector-python` — driver MySQL
+- `pydantic` — validación de datos
+- `python-dotenv` — carga de variables de entorno
+
+**App** (`requirements.app.txt`):
+- `streamlit` — interfaz web
+- `requests` — cliente HTTP
 
